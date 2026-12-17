@@ -1,9 +1,9 @@
 # Roadmap
 
 What could come next for the template, what it does not do well yet, and what has not been
-checked. Nothing here blocks making a game with it. Last reviewed: 2026-11-20.
+checked. Last reviewed on 2026-12-17.
 
-Remove an item when it is done; add one when you find a limitation.
+Remove completed items and add newly discovered limitations.
 
 ## Waiting on dependencies
 
@@ -15,7 +15,7 @@ Remove an item when it is done; add one when you find a limitation.
 ### Game portals
 
 - **More portals** — VK Play, GameDistribution, GamePush and others fit the same scheme: an
-  adapter in `src/platform/<id>/`, see [Adding a platform](GUIDE.md#platforms).
+  adapter in `src/platform/<id>/`. See [Adding a platform](GUIDE.md#adding-a-platform).
 - **Features of one portal** — reviews on Yandex Games (`feedback.canReview()`,
   `requestReview()`), achievements, more than one leaderboard. They are not in every portal, so
   they are optional parts of `IPlatform`, as `readScore()` and `writeScore()` are.
@@ -24,8 +24,6 @@ Remove an item when it is done; add one when you find a limitation.
 
 ### Localization
 
-- **Turkish** — a large audience on Yandex Games and other portals. It needs the `latin-ext`
-  subset of the font, see [Adding a language](GUIDE.md#localization).
 - **A font for Chinese, Japanese and Korean** — these languages use a system font of the device
   now, so the look differs between devices, and titles are regular where that font has no bold.
   A subset of a CJK font with only the characters of the locale files, generated at build time,
@@ -33,7 +31,7 @@ Remove an item when it is done; add one when you find a limitation.
   need the system font.
 - **Numbers inside texts** — `{count}` is inserted as is: "1234 bulles", not "1 234 bulles".
   `t()` could format number parameters for the language, as the HUD does with `formatNumber()`.
-- **Locales on demand** — all ten locale files are in the bundle, under 1 kB each. A game with
+- **Locales on demand** — all eleven locale files ship in one bundle. A game with
   hundreds of texts would load the current language only, with a dynamic `import()`.
 
 ### Demo
@@ -47,21 +45,23 @@ Remove an item when it is done; add one when you find a limitation.
 - **A playable demo** — a CI job that deploys `dist/web` to GitHub Pages, linked from the README.
 - **Versions** — tags and a changelog, so a game made from the template can tell what has changed
   since it was created.
-- **Verbose logs in production builds** — `#debug` shows the frame rate and errors on screen in
+- **Verbose logs in production builds** — `#debug` shows runtime status and errors in
   any build, but `LogMng.debug()` and `info()` print only in dev builds. Turning them on with
   `#debug` would help to debug a portal draft; the open question is whether players should be
   able to do that.
 
 ## Known limitations
 
-- **A late SDK keeps the session on `localStorage`.** An SDK that initializes after the 5-second
-  start wait joins for ads and events, but the language, the saves and the shape of the field
-  have been chosen already: on Yandex the progress of that session is not in the player data,
-  and a desktop window is not limited to 2:1. Moving the saves over when
-  the SDK joins would need a merge of two records.
-- **A late ad loses its reward.** A rewarded ad that starts after the 5-second wait has already
-  answered `false`: the player watches it and gets nothing. The SDKs rarely take that long.
-
+- **Late SDK.** After five seconds the game can start with web storage. An SDK that joins within
+  30 seconds can receive events, show ads and apply the desktop field limit. It leaves the active
+  language and storage alone. An unscoped web save cannot safely be assigned to an account.
+- **Cloud conflicts.** The demo keeps the highest score and newest preferences. Games with
+  purchases, inventories or multiple save slots need their own conflict policy. Cloud writes
+  stop for the session after a failed or timed-out read or an unsupported save format.
+  A device without a stable player ID has an in-memory mirror only.
+- **Late rewards.** A timed-out promise cannot change its result. `RewardedButton` accepts
+  a late confirmation only while its original offer remains open and current. Games with
+  durable rewards need a way to reconcile payouts after the player leaves that screen.
 - **The canvas can be larger than the full area.** On a screen wider or taller than the full area
   the canvas covers the whole window, and the part beyond the full area is rendered transparent.
   Phaser's `scale.max` cannot limit it: Phaser applies `max` both to the canvas size and to its
@@ -69,13 +69,12 @@ Remove an item when it is done; add one when you find a limitation.
 
 ## Not verified yet
 
-The template is checked by unit tests, by browser tests that start every build with a mock of its
-portal SDK, and by screenshots in headless Chromium. Not checked yet:
+The automated browser suite uses mock SDKs. Follow the [Yandex release checklist](YANDEX_RELEASE_CHECKLIST.md)
+in the actual draft. The following still need manual verification for each release.
 
-- real phones and tablets: frame rate, touch targets, rotating the device with a popup open;
-- Safari and iOS, including `(pointer: coarse)` on iPad, which decides whether the rotate overlay
-  is shown; Firefox;
-- the real portal SDKs: the Yandex SDK proxy and a draft, CrazyGames developer tools, the Poki
-  Inspector (see [Platforms](GUIDE.md#platforms)), including how fast each one answers an ad
-  request, the Yandex leaderboard and the Poki level events;
-- fullscreen modes of the portals.
+- Frame rate, touch targets, display cutouts, rotation with a popup open, keyboard and pointer
+  recovery after switching apps, including iOS Safari and tablets.
+- Real SDK behavior in a Yandex draft, CrazyGames developer tools and the Poki Inspector.
+  Check loading, ad availability, delayed confirmations, guest and signed-in saves on two
+  devices, the Yandex leaderboard and Poki level events.
+- Fullscreen, embedded layouts and browser-specific behavior, including Firefox.

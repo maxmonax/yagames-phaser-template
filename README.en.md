@@ -9,7 +9,7 @@
   <a href="#moving-from-webpack">Moving&nbsp;from&nbsp;Webpack</a>
 </p>
 
-**A Phaser 3.90.0 starter for Yandex Games** with ads, cloud saves and menus in 10 languages.
+**A Phaser 3.90.0 starter for Yandex Games** with ads, cloud saves and menus in 11 languages.
 Try the demo and pop as many orbs as you can in 20 seconds. At the end of the round the game
 saves your best score and offers 10 extra seconds for watching a rewarded ad.
 
@@ -33,7 +33,12 @@ npm run dev
 
 Open [localhost:9100](http://localhost:9100). Vite starts the web version with simulated ads.
 You can also [jump straight into a round](http://localhost:9100/?scene=GameScene)
-or [show the frame rate and errors](http://localhost:9100/#debug).
+or [open diagnostics](http://localhost:9100/#debug) to inspect the frame rate, errors, SDK,
+language, pauses, ads and save status.
+
+In the local Vite web build, use `?ads=1` for a completed video, `?ads=skip` for a skip,
+`?ads=none` for no inventory, `?ads=error` for an error or
+[`?ads=slow`](http://localhost:9100/?ads=slow#debug) for a late opening.
 
 ## Build for Yandex Games
 
@@ -43,7 +48,9 @@ npm run zip -- yandex
 ```
 
 Upload **`dist/<name>-yandex-<version>.zip`** to your game draft. The archive has
-`index.html` at its root. Vite adds `/sdk.js` only to the Yandex build.
+`index.html` at its root. Vite adds `/sdk.js` only to the Yandex build. Packaging checks
+asset paths, SDK scripts and the absence of the ad simulator. Before publishing, work through
+the [draft release checklist](docs/YANDEX_RELEASE_CHECKLIST.md).
 
 > [!TIP]
 > To test with the SDK, run `npx @yandex-games/sdk-dev-proxy -p dist/yandex` after building.
@@ -54,11 +61,16 @@ Upload **`dist/<name>-yandex-<version>.zip`** to your game draft. The archive ha
 
 | Feature | Behavior |
 | --- | --- |
-| Loading and pauses | The game calls `LoadingAPI.ready()` when the player can start, reports gameplay start and stop, and handles pause requests from the SDK. |
-| Ads | Fullscreen ads run between rounds. The player gets a video reward after the SDK confirms it. |
-| Saves | The adapter stores progress and settings in player data and falls back to the SDK's safe storage. |
-| Language | The game starts in the SDK language and remembers changes made in the menu. The demo includes 10 translations. |
+| Loading | The HTML loader appears before Phaser starts. The game calls `LoadingAPI.ready()` once the player can interact. A failed asset shows a retry button. |
+| Pauses | SDK events, ads, focus loss and device rotation can overlap. Controls return when all pauses clear. |
+| Ads | The button shows the ad label and bonus. The game grants the reward once after SDK confirmation and shows a retry countdown if no ad is available. |
+| Saves | Each player has a separate local copy. When a cloud read fails, edits stay local. The next launch with a successful read merges preferences and keeps the best score. |
+| Language | The menu and page title follow the player's choice or the SDK language. The demo includes 11 languages, including Turkish. |
 | Leaderboard | To submit scores, create a descending numeric leaderboard and set [`Config.YANDEX_LEADERBOARD`](src/data/Config.ts) to its technical name. Leave it empty to disable submission. |
+
+After five seconds waiting for the SDK, the game can start with local data. If the SDK
+connects later, it receives the current game state. The language and storage stay in place
+until the next launch.
 
 See [`YandexPlatform.ts`](src/platform/yandex/YandexPlatform.ts) for the SDK calls and
 [`GameScene.ts`](src/scenes/GameScene.ts) for an example of ads, saves and gameplay events in a round.
