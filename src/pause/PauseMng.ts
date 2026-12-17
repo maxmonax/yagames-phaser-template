@@ -7,9 +7,10 @@
  *   come at all);
  * - `ad` — an ad is on screen;
  * - `platform` — the game portal asked to pause (e.g. Yandex `game_api_pause`);
- * - `hidden` — the browser tab is hidden.
+ * - `hidden` — the browser tab is hidden;
+ * - `blur` — the visible game window lost focus.
  */
-export type PauseReason = 'orientation' | 'adWait' | 'ad' | 'platform' | 'hidden';
+export type PauseReason = 'orientation' | 'adWait' | 'ad' | 'platform' | 'hidden' | 'blur';
 
 /** Reasons that stop the game but leave the sound on. */
 const AUDIBLE_REASONS: ReadonlySet<PauseReason> = new Set(['adWait']);
@@ -71,6 +72,22 @@ export class PauseMng {
 
   static has(reason: PauseReason): boolean {
     return PauseMng.reasons.has(reason);
+  }
+
+  static activeReasons(): readonly PauseReason[] {
+    return Array.from(PauseMng.reasons);
+  }
+
+  /** An SDK can close its ad before it reports the platform resume. */
+  static whenRunning(): Promise<void> {
+    if (!PauseMng.isPaused()) return Promise.resolve();
+    return new Promise((resolve) => {
+      const off = PauseMng.onChange((paused) => {
+        if (paused) return;
+        off();
+        resolve();
+      });
+    });
   }
 
   /** The listener is called on every change between paused and running. */

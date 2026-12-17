@@ -2,6 +2,7 @@ import * as Phaser from 'phaser';
 import { AudioMng } from '@/audio/AudioMng';
 import type { AtlasFrame, AtlasKey } from '@/data/Assets';
 import { AudioAlias } from '@/data/AudioData';
+import { PauseMng } from '@/pause/PauseMng';
 import { skinTexture } from '../shapes';
 import { Theme, type ButtonSkin } from '../Theme';
 import { MyContainer } from './MyContainer';
@@ -117,6 +118,11 @@ export class MyButton extends MyContainer {
     this.on(Phaser.Input.Events.POINTER_DOWN, this.onPointerDown, this);
     this.on(Phaser.Input.Events.POINTER_UP, this.onPointerUp, this);
     this.on(MyBtnEvent.Click, this.onClick, this);
+    // A pointer pressed before an ad must not click a button on its release.
+    const offPause = PauseMng.onChange((paused) => {
+      if (paused && (this._isDown || this._isOver)) this.resetPress();
+    });
+    this.once(Phaser.GameObjects.Events.DESTROY, offPause);
 
     this.scene.tweens.add({
       targets: this._dummy,
@@ -205,17 +211,20 @@ export class MyButton extends MyContainer {
     }
   }
 
+  private resetPress(): void {
+    this._isOver = false;
+    this._isDown = false;
+    this._tweenOver?.stop();
+    this._dummy.setScale(this._params.scale ?? 1);
+  }
+
   /** A disabled button ignores input and is drawn semi-transparent. */
   public set disabled(v: boolean) {
     if (this._disabled === v) return;
     this._disabled = v;
     if (v) {
       this.disableInteractive();
-      // The pointer may still be over the button: drop the hover and press state.
-      this._isOver = false;
-      this._isDown = false;
-      this._tweenOver?.stop();
-      this._dummy.setScale(this._params.scale ?? 1);
+      this.resetPress();
     } else {
       this.setInteractive();
     }
