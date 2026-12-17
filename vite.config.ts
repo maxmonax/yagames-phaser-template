@@ -1,5 +1,6 @@
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { LANGS } from './src/locale/LocaleKeys.ts';
 import { PLATFORMS, type PlatformId } from './src/platform/platforms.ts';
 
 /** Vite's own modes build the web version. */
@@ -45,7 +46,16 @@ export default defineConfig(({ mode }) => {
       // Replaced in the code at build time: only the adapter of this platform is bundled.
       'import.meta.env.VITE_PLATFORM': JSON.stringify(platform),
     },
-    plugins: [platformSdk(platform)],
+    plugins: [
+      platformSdk(platform),
+      {
+        name: 'game-languages',
+        apply: 'build',
+        writeBundle() {
+          this.environment.logger.info(`Game languages (src/locale): ${LANGS.join(', ')}`);
+        },
+      },
+    ],
     resolve: {
       // Path aliases (@/*) are taken from tsconfig.json.
       tsconfigPaths: true,
