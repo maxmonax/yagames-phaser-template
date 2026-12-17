@@ -99,3 +99,18 @@ body {
   background: rgba(0, 0, 0, 0.6);
   pointer-events: none;
 }
+
+.platform-panel {
+  position: fixed;
+  top: max(4px, var(--safe-top));
+  right: max(4px, var(--safe-right));
+  z-index: 9;
+  max-width: 90vw;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: #100e2cd9;
+  color: #b7ffe3;
+  font: clamp(10px, 1.65vmin, 13px) / 1.35 monospace;
+  white-space: pre-wrap;
+  pointer-events: none;
+}

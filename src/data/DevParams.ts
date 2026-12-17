@@ -4,7 +4,7 @@
  *
  * ── Hash params ────────────────────────────────────────────────────────────
  *   #debug          Verbose logging (LogMng.MODE_DEBUG), dev builds only;
- *                   frame rate (FpsMeter) and errors on screen (ErrorOverlay),
+ *                   frame rate, platform diagnostics and errors on screen,
  *                   any build
  *
  * ── GET params ─────────────────────────────────────────────────────────────

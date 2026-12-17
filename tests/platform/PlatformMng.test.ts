@@ -297,6 +297,17 @@ describe('PlatformMng', () => {
     await expect(PlatformMng.reportScore(5)).resolves.toBeUndefined();
   });
 
+  it('identifies a failing SDK operation without exposing its payload in diagnostics', async () => {
+    Object.assign(platform, {
+      readScore: vi.fn().mockRejectedValue(new Error('private data')),
+      writeScore: vi.fn(),
+    });
+    await PlatformMng.reportScore(5);
+    expect(PlatformMng.diagnostics.lastError).toBe('readScore');
+    await PlatformMng.init(noMute, new FakePlatform());
+    expect(PlatformMng.diagnostics.lastError).toBeNull();
+  });
+
   it('uses localStorage when the platform storage fails', async () => {
     platform.createStorage.mockRejectedValue(new Error('no player'));
 

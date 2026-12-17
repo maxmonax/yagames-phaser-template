@@ -14,6 +14,7 @@ import { Config } from './data/Config';
 import { DevParams } from './data/DevParams';
 import { ErrorOverlay } from './debug/ErrorOverlay';
 import { FpsMeter } from './debug/FpsMeter';
+import { attachPlatformPanel } from './debug/PlatformPanel';
 import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
 import { PreloaderScene } from './scenes/PreloaderScene';
@@ -94,6 +95,7 @@ function bindSaveFlush(): void {
 export async function boot(): Promise<void> {
   // First of all: the errors of the startup itself are worth seeing too.
   if (DevParams.debug) ErrorOverlay.attach();
+  const detachPanel = DevParams.debug ? attachPlatformPanel() : null;
 
   const gameContainer = document.getElementById(GAME_CONTAINER_ID);
   if (!gameContainer) {
@@ -130,5 +132,8 @@ export async function boot(): Promise<void> {
   game.events.once(Phaser.Core.Events.DESTROY, () => PlatformMng.destroy());
   bindViewport(game);
   bindGamePause(game);
-  if (DevParams.debug) FpsMeter.attach(game);
+  if (detachPanel) {
+    FpsMeter.attach(game);
+    game.events.once(Phaser.Core.Events.DESTROY, detachPanel);
+  }
 }

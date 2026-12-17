@@ -249,20 +249,38 @@ export class PlatformMng {
     const platform = PlatformMng.platform;
     if (!platform.readScore || !platform.writeScore) return Promise.resolve();
     PlatformMng.scores ??= new ScoreSync({
-      read: () => platform.readScore?.() ?? Promise.resolve(null),
-      write: (value) => platform.writeScore?.(value) ?? Promise.resolve(false),
+      read: () =>
+        PlatformMng.track('readScore', () => platform.readScore?.() ?? Promise.resolve(null)),
+      write: (value) =>
+        PlatformMng.track(
+          'writeScore',
+          () => platform.writeScore?.(value) ?? Promise.resolve(false)
+        ),
     });
     return PlatformMng.scores.report(score);
   }
 
   /** Use `AdMng.showInterstitial()` in the game: it pauses the game around the ad. */
   static showInterstitial(started: () => void): Promise<void> {
-    return PlatformMng.platform.showInterstitial(started);
+    return PlatformMng.track('showInterstitial', () =>
+      PlatformMng.platform.showInterstitial(started)
+    );
   }
 
   /** Use `AdMng.showRewarded()` in the game: it pauses the game around the ad. */
   static showRewarded(started: () => void): Promise<boolean> {
-    return PlatformMng.platform.showRewarded(started);
+    return PlatformMng.track('showRewarded', () => PlatformMng.platform.showRewarded(started));
+  }
+
+  /** Show the failed operation in #debug. Leave recovery to the caller. */
+  private static async track<T>(operation: string, request: () => Promise<T>): Promise<T> {
+    const generation = PlatformMng.generation;
+    try {
+      return await request();
+    } catch (error) {
+      if (generation === PlatformMng.generation) PlatformMng.lastError = operation;
+      throw error;
+    }
   }
 
   /** The SDK has initialized: from now on the game talks to it. */
