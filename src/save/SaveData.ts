@@ -40,3 +40,13 @@ export function parseSave(raw: SaveRecord | null): SaveData {
 
   return data;
 }
+
+/**
+ * Conflict policy for two copies of the same player's save. Keep the latest preferences
+ * and the highest score. Adapt this when adding game-specific progress such as inventory.
+ */
+export function mergeSaves(older: SaveRecord, newer: SaveRecord): SaveRecord {
+  const merged = { ...older, ...newer };
+  if ('best' in merged) merged.best = Math.max(parseSave(older).best, parseSave(newer).best);
+  return merged;
+}

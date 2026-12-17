@@ -1,5 +1,5 @@
 import { LogMng } from '../utils/LogMng';
-import type { ISaveStorage } from './ISaveStorage';
+import type { ISaveStorage, SaveDiagnostics } from './ISaveStorage';
 import { DEFAULT_SAVE, parseSave, type SaveData } from './SaveData';
 
 /** Keeps the data in memory until `init()` gives a real storage. */
@@ -30,7 +30,9 @@ export class SaveMng {
    */
   static async init(storage: ISaveStorage, delayMs = 1000): Promise<void> {
     SaveMng.cancelTimer();
+    if (SaveMng.storage !== storage) SaveMng.storage.dispose?.();
     SaveMng.storage = storage;
+    SaveMng.writing = Promise.resolve();
     SaveMng.delayMs = delayMs;
     SaveMng.dirty = false;
 
@@ -40,7 +42,17 @@ export class SaveMng {
     } catch (e) {
       LogMng.warn('SaveMng: cannot load the saved state, defaults are used', e);
     }
-    SaveMng.data = parseSave(raw);
+    if (SaveMng.storage === storage) SaveMng.data = parseSave(raw);
+  }
+
+  static get diagnostics(): SaveDiagnostics {
+    const state = SaveMng.storage.diagnostics;
+    return {
+      status: state?.status ?? 'local',
+      dirty: SaveMng.dirty || !!state?.dirty,
+      sentAt: state?.sentAt ?? null,
+      lastError: state?.lastError ?? null,
+    };
   }
 
   static get<K extends keyof SaveData>(key: K): SaveData[K] {
@@ -66,7 +78,10 @@ export class SaveMng {
 
   private static write(flush: boolean): Promise<void> {
     SaveMng.cancelTimer();
-    if (!SaveMng.dirty) return SaveMng.writing;
+    if (!SaveMng.dirty) {
+      const storage = SaveMng.storage;
+      return flush ? SaveMng.writing.then(() => storage.flush?.()) : SaveMng.writing;
+    }
     SaveMng.dirty = false;
 
     const snapshot = { ...SaveMng.data };
@@ -76,7 +91,7 @@ export class SaveMng {
       .then(() => storage.save(snapshot, flush))
       .catch((e) => {
         // Keep the changes pending: the next set() or flush() tries again.
-        SaveMng.dirty = true;
+        if (SaveMng.storage === storage) SaveMng.dirty = true;
         LogMng.warn('SaveMng: cannot write the game state', e);
       });
     return SaveMng.writing;

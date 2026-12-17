@@ -194,10 +194,13 @@ describe('YandexPlatform', () => {
   it('keeps the save in the player data under the save key', async () => {
     const storage = await platform.createStorage('game');
 
+    expect(await storage.load()).toBeNull();
     await storage.save({ coins: 3 }, true);
 
-    expect(sdk.playerData).toEqual({ game: { coins: 3 } });
-    expect(await storage.load()).toEqual({ coins: 3 });
+    expect(sdk.playerData).toEqual({
+      game: { version: 1, savedAt: expect.any(Number), data: { coins: 3 } },
+    });
+    expect(await (await platform.createStorage('game')).load()).toEqual({ coins: 3 });
   });
 
   it('falls back to the SDK safe storage when player data is not available', async () => {

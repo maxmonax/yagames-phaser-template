@@ -1,5 +1,6 @@
 import type { Player, SDK } from 'ysdk';
 import { Config } from '../../data/Config';
+import { CloudSaveStorage } from '../../save/CloudSaveStorage';
 import type { ISaveStorage, SaveRecord } from '../../save/ISaveStorage';
 import { KeyValueSaveStorage } from '../../save/KeyValueSaveStorage';
 import { LogMng } from '../../utils/LogMng';
@@ -98,14 +99,16 @@ export class YandexPlatform implements IPlatform {
     return this.getSdk().deviceInfo.isDesktop() ? DESKTOP_MAX_ASPECT : null;
   }
 
-  /**
-   * Player data on Yandex servers. If it is not available, the SDK safe storage:
-   * unlike `localStorage`, it survives iOS clearing site data.
-   */
+  /** Keep each player's mirror separate from web saves and from other players on this device. */
   async createStorage(saveKey: string): Promise<ISaveStorage> {
     const sdk = this.getSdk();
     try {
-      return new YandexPlayerStorage(await sdk.getPlayer(), saveKey);
+      const player = await sdk.getPlayer();
+      const owner = playerKey(player);
+      const mirror = owner
+        ? KeyValueSaveStorage.local(`${saveKey}:yandex:${owner}`)
+        : new KeyValueSaveStorage(null, saveKey);
+      return new CloudSaveStorage(mirror, new YandexPlayerStorage(player, saveKey, owner));
     } catch (e) {
       LogMng.warn('Yandex player data is not available, the SDK safe storage is used', e);
       return new KeyValueSaveStorage(await sdk.getStorage(), saveKey);
@@ -195,24 +198,37 @@ export class YandexPlatform implements IPlatform {
   }
 }
 
+/** A missing ID only allows an in-memory mirror. Never import an unscoped save into an account. */
+function playerKey(player: Player): string | null {
+  const id = player.getUniqueID?.();
+  return id ? `${player.isAuthorized?.() ? 'user' : 'guest'}:${id}` : null;
+}
+
 /** Keeps the record in the Yandex player data under one key. */
 class YandexPlayerStorage implements ISaveStorage {
   constructor(
     private readonly player: Player,
-    private readonly key: string
+    private readonly key: string,
+    private readonly owner: string | null
   ) {}
 
   async load(): Promise<SaveRecord | null> {
     const data = await this.player.getData([this.key]);
+    this.checkPlayer();
     const record: unknown = data[this.key];
-    return typeof record === 'object' && record !== null && !Array.isArray(record)
-      ? (record as SaveRecord)
-      : null;
+    if (record === undefined || record === null) return null;
+    if (typeof record !== 'object' || Array.isArray(record)) {
+      throw new Error('Invalid Yandex player data');
+    }
+    return record as SaveRecord;
   }
 
   async save(data: SaveRecord, flush: boolean): Promise<void> {
-    // Without flush the SDK queues the data and sends it on its own:
-    // the player data API has a limit on requests.
+    this.checkPlayer();
     await this.player.setData({ [this.key]: data }, flush);
+  }
+
+  private checkPlayer(): void {
+    if (playerKey(this.player) !== this.owner) throw new Error('Yandex player changed');
   }
 }
