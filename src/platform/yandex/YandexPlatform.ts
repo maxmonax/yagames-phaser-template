@@ -34,23 +34,63 @@ export class YandexPlatform implements IPlatform {
   readonly pauseStopsGameplay = true;
 
   private sdk: SDK | null = null;
+  private disposed = false;
+  private cancelWait?: () => void;
+  private readonly detach: (() => void)[] = [];
 
   constructor(private readonly leaderboard: string = Config.YANDEX_LEADERBOARD) {}
 
   async init(host: PlatformHost): Promise<void> {
-    if (typeof YaGames === 'undefined') {
-      throw new Error('Yandex Games SDK is not loaded (/sdk.js)');
-    }
+    if (typeof YaGames === 'undefined') await this.waitForScript();
+    if (this.disposed) return;
+    if (typeof YaGames === 'undefined') throw new Error('SDK is not loaded (/sdk.js)');
     const sdk = await YaGames.init();
-    sdk.on('game_api_pause', () => host.setPaused(true));
-    sdk.on('game_api_resume', () => host.setPaused(false));
+    if (this.disposed) return;
     this.sdk = sdk;
+    for (const event of ['game_api_pause', 'game_api_resume'] as const) {
+      const notify = () => {
+        if (!this.disposed) host.setPaused(event === 'game_api_pause');
+      };
+      sdk.on(event, notify);
+      this.detach.push(() => sdk.off(event, notify));
+    }
+  }
+
+  private waitForScript(): Promise<void> {
+    const script = typeof document === 'undefined' ? null : document.getElementById('portal-sdk');
+    if (!script || script.dataset.state)
+      return Promise.reject(new Error('SDK is not loaded (/sdk.js)'));
+    return new Promise((resolve, reject) => {
+      const finish = () => {
+        script.removeEventListener('load', finish);
+        script.removeEventListener('error', finish);
+        this.cancelWait = undefined;
+        if (typeof YaGames === 'undefined') reject(new Error('SDK is not loaded (/sdk.js)'));
+        else resolve();
+      };
+      this.cancelWait = finish;
+      script.addEventListener('load', finish);
+      script.addEventListener('error', finish);
+    });
+  }
+
+  destroy(): void {
+    this.disposed = true;
+    this.cancelWait?.();
+    this.sdk = null;
+    for (const off of this.detach.splice(0)) {
+      try {
+        off();
+      } catch (e) {
+        LogMng.warn('SDK event cleanup failed', e);
+      }
+    }
   }
 
   getLangs(): readonly string[] {
     const lang = this.getSdk().environment.i18n.lang;
     if (!lang) return [];
-    const base = lang.toLowerCase().split('-')[0];
+    const base = lang.trim().toLowerCase().split(/[-_]/)[0];
     return [lang, RUSSIAN_FALLBACK.has(base) ? 'ru' : 'en'];
   }
 

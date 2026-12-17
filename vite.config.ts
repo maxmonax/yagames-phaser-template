@@ -15,11 +15,22 @@ function platformFromMode(mode: string): PlatformId {
 }
 
 /** Adds the platform SDK script to <head>, before the game bundle. */
-function platformSdk(src: string | null): Plugin {
+function platformSdk(platform: PlatformId): Plugin {
+  const src = PLATFORMS[platform].sdk;
+  // Record failures even if the script finishes before the app module has executed.
+  const attrs: Record<string, string | boolean> =
+    platform === 'yandex'
+      ? {
+          id: 'portal-sdk',
+          async: true,
+          onload: "this.dataset.state='loaded'",
+          onerror: "this.dataset.state='failed'",
+        }
+      : {};
   return {
     name: 'platform-sdk',
     transformIndexHtml: () =>
-      src ? [{ tag: 'script', attrs: { src }, injectTo: 'head-prepend' }] : [],
+      src ? [{ tag: 'script', attrs: { src, ...attrs }, injectTo: 'head-prepend' }] : [],
   };
 }
 
@@ -34,7 +45,7 @@ export default defineConfig(({ mode }) => {
       // Replaced in the code at build time: only the adapter of this platform is bundled.
       'import.meta.env.VITE_PLATFORM': JSON.stringify(platform),
     },
-    plugins: [platformSdk(PLATFORMS[platform].sdk)],
+    plugins: [platformSdk(platform)],
     resolve: {
       // Path aliases (@/*) are taken from tsconfig.json.
       tsconfigPaths: true,

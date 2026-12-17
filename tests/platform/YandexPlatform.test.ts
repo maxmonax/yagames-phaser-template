@@ -35,6 +35,7 @@ function fakeSdk() {
       events.set(event, cb);
       return () => events.delete(event);
     }),
+    off: vi.fn((event: string) => events.delete(event)),
     getPlayer: vi.fn(async () => ({
       getData: async (keys: string[]) => Object.fromEntries(keys.map((k) => [k, playerData[k]])),
       setData: vi.fn(async (data: Record<string, unknown>) => void Object.assign(playerData, data)),
@@ -95,6 +96,23 @@ describe('YandexPlatform', () => {
 
   it('says that the SDK reports gameplay itself around its pause', () => {
     expect(platform.pauseStopsGameplay).toBe(true);
+  });
+
+  it('detaches both callbacks when disposed, even if a portal has queued a pause', () => {
+    const pause = sdk.events.get('game_api_pause');
+    platform.destroy();
+    pause?.();
+    expect(host.setPaused).not.toHaveBeenCalled();
+    expect(sdk.off).toHaveBeenCalledTimes(2);
+    expect(sdk.events.size).toBe(0);
+  });
+
+  it('does not subscribe to a handshake that resolved after disposal', async () => {
+    const next = new YandexPlatform();
+    const init = next.init(host);
+    next.destroy();
+    await init;
+    expect(sdk.on).toHaveBeenCalledTimes(2);
   });
 
   it('passes game_api_pause and game_api_resume to the game', () => {

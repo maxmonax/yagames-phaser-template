@@ -81,6 +81,36 @@ describe('PlatformMng', () => {
     expect(slow.levelEvent).toHaveBeenCalledWith('2', 'start');
   });
 
+  it('applies the field limit when a slow SDK eventually starts', async () => {
+    vi.useFakeTimers();
+    const { platform: slow, sdk } = slowPlatform();
+    slow.getMaxAspect.mockReturnValue(2);
+    const resize = vi.fn();
+    void PlatformMng.init(noMute, slow, resize);
+    await vi.advanceTimersByTimeAsync(5100);
+    expect(PlatformMng.diagnostics.status).toBe('slow');
+    sdk.ready();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(resize).toHaveBeenCalledWith(2);
+    expect(PlatformMng.diagnostics.status).toBe('ready');
+  });
+
+  it('releases the SDK hold and ignores its stale callbacks after timeout', async () => {
+    vi.useFakeTimers();
+    const { platform: slow } = slowPlatform();
+    const destroy = vi.fn();
+    const mute = vi.fn();
+    void PlatformMng.init(mute, Object.assign(slow, { destroy }));
+    slow.host?.setPaused(true);
+    await vi.advanceTimersByTimeAsync(30_001);
+    slow.host?.setPaused(true);
+    slow.host?.setMuted(true);
+    expect(destroy).toHaveBeenCalledTimes(1);
+    expect(PauseMng.isPaused()).toBe(false);
+    expect(mute).toHaveBeenLastCalledWith(false);
+    expect(PlatformMng.diagnostics.status).toBe('fallback');
+  });
+
   it('gives up an SDK that does not initialize in 30 seconds', async () => {
     vi.useFakeTimers();
     const { platform: slow, sdk } = slowPlatform();

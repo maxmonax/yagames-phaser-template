@@ -36,6 +36,29 @@ export class PlatformMng {
   private static platform: IPlatform = new WebPlatform(false);
   /** Bumped by every `init()`: an SDK of an earlier `init()` that answers late is ignored. */
   private static generation = 0;
+  private static candidate?: IPlatform;
+  private static status: 'loading' | 'slow' | 'ready' | 'fallback' = 'loading';
+  private static lastError: string | null = null;
+
+  static get diagnostics() {
+    return {
+      build: import.meta.env.VITE_PLATFORM,
+      active: PlatformMng.id,
+      status: PlatformMng.status,
+      loaded: PlatformMng.loadedAt !== null,
+      playing: PlatformMng.isGameplay(),
+      lastError: PlatformMng.lastError,
+    };
+  }
+
+  static destroy(): void {
+    ++PlatformMng.generation;
+    PlatformMng.offPause?.();
+    PlatformMng.offPause = null;
+    PlatformMng.call('destroy', () => PlatformMng.candidate?.destroy?.());
+    PlatformMng.candidate = undefined;
+    PauseMng.resume('platform');
+  }
   private static loadedAtMs: number | null = null;
   private static gameplayWanted = false;
   private static gameplayReported = false;
@@ -53,8 +76,16 @@ export class PlatformMng {
    * @param setMuted the platform asks to mute or unmute the game.
    * @param platform for tests; by default the platform of the build is used.
    */
-  static async init(setMuted: (muted: boolean) => void, platform?: IPlatform): Promise<void> {
-    const generation = ++PlatformMng.generation;
+  static async init(
+    setMuted: (muted: boolean) => void,
+    platform?: IPlatform,
+    onFieldLimit?: (aspect: number | null) => void
+  ): Promise<void> {
+    PlatformMng.destroy();
+    const generation = PlatformMng.generation;
+    PlatformMng.status = 'loading';
+    PlatformMng.lastError = null;
+    PlatformMng.gameplayBeforePlatformPause = false;
     PlatformMng.platform = new WebPlatform(false);
     PlatformMng.loadedAtMs = null;
     PlatformMng.gameplayWanted = false;
@@ -66,26 +97,43 @@ export class PlatformMng {
     PlatformMng.offPause = PauseMng.onChange(() => PlatformMng.updateGameplay());
 
     const current = () => generation === PlatformMng.generation;
-    const candidate = platform ?? (await createPlatform());
+    const id = platform?.id ?? import.meta.env.VITE_PLATFORM;
     const host: PlatformHost = {
       setPaused: (paused) => {
         if (current()) PlatformMng.setPlatformPaused(paused);
       },
-      setMuted,
+      setMuted: (muted) => {
+        if (current()) setMuted(muted);
+      },
     };
-
-    const settled = withTimeout(
-      (async () => candidate.init(host))(),
-      INIT_TIMEOUT_MS,
-      `${candidate.id} SDK init`
-    ).then(
-      () => {
-        if (current()) PlatformMng.attach(candidate);
+    // This deadline covers the adapter import, the SDK script and the SDK handshake.
+    const start = async () => {
+      const candidate = platform ?? (await createPlatform());
+      if (!current()) return;
+      PlatformMng.candidate = candidate;
+      await candidate.init(host);
+      return candidate;
+    };
+    const settled = withTimeout(start(), INIT_TIMEOUT_MS, id + ' SDK init').then(
+      (candidate) => {
+        if (current() && candidate) {
+          PlatformMng.status = 'ready';
+          PlatformMng.attach(candidate);
+          onFieldLimit?.(PlatformMng.getMaxAspect());
+        }
         return true;
       },
       (e: unknown) => {
         if (current()) {
-          LogMng.error(`Platform "${candidate.id}" is not available, the game runs without it`, e);
+          // Invalidate callbacks before releasing any pending pause or mute.
+          ++PlatformMng.generation;
+          PlatformMng.status = 'fallback';
+          PlatformMng.call('destroy', () => PlatformMng.candidate?.destroy?.());
+          PlatformMng.candidate = undefined;
+          PauseMng.resume('platform');
+          setMuted(false);
+          PlatformMng.lastError = 'init';
+          LogMng.error(`Platform "${id}" is not available, the game runs without it`, e);
         }
         return true;
       }
@@ -97,8 +145,9 @@ export class PlatformMng {
     });
     const inTime = await Promise.race([settled, late]);
     clearTimeout(timer);
-    if (!inTime) {
-      LogMng.warn(`Platform "${candidate.id}": the SDK is slow, the game starts without it`);
+    if (!inTime && current()) {
+      PlatformMng.status = 'slow';
+      LogMng.warn(`Platform "${id}": the SDK is slow, the game starts without it`);
     }
   }
 
@@ -140,6 +189,7 @@ export class PlatformMng {
         'Platform storage'
       );
     } catch (e) {
+      PlatformMng.lastError = 'storage';
       LogMng.error('Platform storage is not available, localStorage is used', e);
       return KeyValueSaveStorage.local(saveKey);
     }
@@ -269,6 +319,7 @@ export class PlatformMng {
     try {
       return fn();
     } catch (e) {
+      PlatformMng.lastError = name;
       LogMng.error(`Platform "${PlatformMng.platform.id}": ${name}() failed`, e);
       return undefined;
     }

@@ -41,9 +41,14 @@
       log(`on:${event}`);
       return () => {};
     },
+    off(event) {
+      log('off:' + event);
+    },
     getPlayer() {
       log('getPlayer');
       return Promise.resolve({
+        getUniqueID: () => 'test-player',
+        isAuthorized: () => true,
         getData(keys) {
           log('getData');
           return Promise.resolve(Object.fromEntries(keys.map((key) => [key, data[key]])));

@@ -106,10 +106,9 @@ async function boot(): Promise<void> {
 
   // The SDK is waited for a few seconds at most: a slow one joins later, see PlatformMng.
   await Promise.all([
-    PlatformMng.init((muted) => AudioMng.setMuted(muted, 'platform')),
+    PlatformMng.init((muted) => AudioMng.setMuted(muted, 'platform'), undefined, limitFieldAspect),
     loadFonts(Object.values(Config.FONT), Config.FONT_WEIGHTS),
   ]);
-  limitFieldAspect(PlatformMng.getMaxAspect());
   await SaveMng.init(await PlatformMng.createStorage(Config.SAVE.KEY), Config.SAVE.DELAY_MS);
   bindSaveFlush();
   AudioSettings.apply();
@@ -128,6 +127,7 @@ async function boot(): Promise<void> {
   locale.onLangChange(updateDocument);
 
   const game = startGame(gameContainer);
+  game.events.once(Phaser.Core.Events.DESTROY, () => PlatformMng.destroy());
   bindViewport(game);
   bindGamePause(game);
   if (DevParams.debug) FpsMeter.attach(game);

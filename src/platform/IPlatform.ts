@@ -38,6 +38,8 @@ export interface IPlatform {
 
   /** Initializes the SDK. Rejects if the SDK is not available. */
   init(host: PlatformHost): Promise<void>;
+  /** Detach events and cancel a pending script wait on timeout or teardown. */
+  destroy?(): void;
   /**
    * Languages the platform asks the game to open in, the first one preferred: the player's
    * language (BCP 47 tag or a base code), then the platform's fallback for a language the game
