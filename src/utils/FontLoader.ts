@@ -5,7 +5,7 @@ import { LogMng } from './LogMng';
  * (Latin, Cyrillic, ...) lives in its own file. The sample must contain
  * a character of each script the game renders.
  */
-const SAMPLE_TEXT = 'Abc Абв 123';
+const SAMPLE_TEXT = 'Abc Абв Ğış 123';
 
 /**
  * Waits until the given web fonts are ready for canvas text.

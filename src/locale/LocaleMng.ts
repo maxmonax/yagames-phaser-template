@@ -8,6 +8,7 @@ import { ko } from './ko';
 import { DEFAULT_LANG, LANGS, type Lang, type LocaleData, type LocaleKey } from './LocaleKeys';
 import { pt } from './pt';
 import { ru } from './ru';
+import { tr } from './tr';
 import { zh } from './zh';
 
 /** The texts of every language. All of them are in the bundle: about 1 kB per language. */
@@ -19,6 +20,7 @@ export const LOCALES: Readonly<Record<Lang, LocaleData>> = {
   es,
   pt,
   it,
+  tr,
   ja,
   ko,
   zh,
@@ -139,7 +141,7 @@ export function t(key: LocaleKey, params?: LocaleParams): string {
  */
 export function detectLang(preferred: readonly string[] = navigator.languages): Lang {
   for (const tag of preferred) {
-    const code = tag.toLowerCase().split('-')[0];
+    const code = tag.trim().toLowerCase().split(/[-_]/)[0];
     const lang = LANGS.find((l) => l === code);
     if (lang) return lang;
   }

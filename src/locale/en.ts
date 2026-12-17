@@ -9,6 +9,11 @@ export const en = {
   settings_title: 'Settings',
   pause_title: 'Pause',
   language_title: 'Language',
+  load_error: 'The game could not load',
+  load_retry: 'Try again',
+  ad_label: 'Ad',
+  ad_unavailable: 'No ad available',
+  ad_retry: 'Try again in {seconds} s',
   ad_soon: 'Ad in',
 
   // Demo round (src/demo). `{count|orb|orbs}` picks a plural form, see LocaleMng.t().
@@ -18,5 +23,5 @@ export const en = {
   demo_result_score: '{count} {count|orb|orbs}',
   demo_result_record: 'New record!',
   demo_btn_again: 'Play again',
-  demo_btn_continue: '+{seconds} s for an ad',
+  demo_btn_continue: '+{seconds} s',
 } satisfies Record<string, string>;

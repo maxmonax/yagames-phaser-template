@@ -10,6 +10,11 @@ export const it: LocaleData = {
   settings_title: 'Impostazioni',
   pause_title: 'Pausa',
   language_title: 'Lingua',
+  load_error: 'Impossibile caricare il gioco',
+  load_retry: 'Riprova',
+  ad_label: 'Pubblicità',
+  ad_unavailable: 'Nessun video disponibile',
+  ad_retry: 'Riprova tra {seconds} s',
   ad_soon: 'Pubblicità tra',
 
   // Plural forms: one|many|other; "many" (a million and more) falls back to the last form.
@@ -19,5 +24,5 @@ export const it: LocaleData = {
   demo_result_score: '{count} {count|bolla|bolle}',
   demo_result_record: 'Nuovo record!',
   demo_btn_again: 'Gioca ancora',
-  demo_btn_continue: '+{seconds} s con una pubblicità',
+  demo_btn_continue: '+{seconds} s',
 };

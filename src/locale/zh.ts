@@ -11,6 +11,11 @@ export const zh: LocaleData = {
   settings_title: '设置',
   pause_title: '暂停',
   language_title: '语言',
+  load_error: '游戏加载失败',
+  load_retry: '重试',
+  ad_label: '广告',
+  ad_unavailable: '暂无广告',
+  ad_retry: '{seconds} 秒后重试',
   ad_soon: '广告即将开始',
 
   demo_subtitle: '演示：在 {seconds} 秒内戳破尽可能多的泡泡',
@@ -19,5 +24,5 @@ export const zh: LocaleData = {
   demo_result_score: '{count} 个泡泡',
   demo_result_record: '新纪录！',
   demo_btn_again: '再玩一次',
-  demo_btn_continue: '看广告 +{seconds} 秒',
+  demo_btn_continue: '+{seconds} 秒',
 };

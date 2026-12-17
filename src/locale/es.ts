@@ -10,6 +10,11 @@ export const es: LocaleData = {
   settings_title: 'Ajustes',
   pause_title: 'Pausa',
   language_title: 'Idioma',
+  load_error: 'No se pudo cargar el juego',
+  load_retry: 'Reintentar',
+  ad_label: 'Anuncio',
+  ad_unavailable: 'Sin anuncios disponibles',
+  ad_retry: 'Reintentar en {seconds} s',
   ad_soon: 'Anuncio en',
 
   // Plural forms: one|many|other; "many" (a million and more) falls back to the last form.
@@ -20,5 +25,5 @@ export const es: LocaleData = {
   demo_result_score: '{count} {count|burbuja|burbujas}',
   demo_result_record: '¡Nuevo récord!',
   demo_btn_again: 'Jugar otra vez',
-  demo_btn_continue: '+{seconds} s por un anuncio',
+  demo_btn_continue: '+{seconds} s',
 };

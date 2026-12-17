@@ -10,6 +10,11 @@ export const fr: LocaleData = {
   settings_title: 'Paramètres',
   pause_title: 'Pause',
   language_title: 'Langue',
+  load_error: 'Impossible de charger le jeu',
+  load_retry: 'Réessayer',
+  ad_label: 'Publicité',
+  ad_unavailable: 'Aucune pub disponible',
+  ad_retry: 'Réessayer dans {seconds} s',
   ad_soon: 'Publicité dans',
 
   // Plural forms: one|many|other. Two forms are enough here: "many" (a million and more)
@@ -20,5 +25,5 @@ export const fr: LocaleData = {
   demo_result_score: '{count} {count|bulle|bulles}',
   demo_result_record: 'Nouveau record !',
   demo_btn_again: 'Rejouer',
-  demo_btn_continue: '+{seconds} s avec une pub',
+  demo_btn_continue: '+{seconds} s',
 };

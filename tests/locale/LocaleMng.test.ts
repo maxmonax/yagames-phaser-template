@@ -181,7 +181,9 @@ describe('LocaleMng', () => {
 describe('detectLang', () => {
   it('picks the first supported language', () => {
     expect(detectLang(['ru-RU', 'en-US'])).toBe('ru');
-    expect(detectLang(['tr-TR', 'de', 'en'])).toBe('de');
+    expect(detectLang(['pl-PL', 'de', 'en'])).toBe('de');
+    expect(detectLang(['tr-TR', 'de'])).toBe('tr');
+    expect(detectLang([' TR_tr '])).toBe('tr');
     expect(detectLang(['en-GB', 'ru'])).toBe('en');
   });
 
@@ -203,7 +205,7 @@ describe('detectLang', () => {
   });
 
   it('falls back to the default language', () => {
-    expect(detectLang(['tr-TR', 'pl', 'nl'])).toBe('en');
+    expect(detectLang(['fi-FI', 'pl', 'nl'])).toBe('en');
     expect(detectLang([])).toBe('en');
   });
 

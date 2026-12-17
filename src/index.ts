@@ -2,6 +2,8 @@
 // One file per script; add more subsets here when you add languages.
 import '@fontsource/ubuntu/latin-400.css';
 import '@fontsource/ubuntu/latin-700.css';
+import '@fontsource/ubuntu/latin-ext-400.css';
+import '@fontsource/ubuntu/latin-ext-700.css';
 import '@fontsource/ubuntu/cyrillic-400.css';
 import '@fontsource/ubuntu/cyrillic-700.css';
 import './styles/main.css';
@@ -118,8 +120,12 @@ async function boot(): Promise<void> {
   const locale = LocaleMng.getInstance();
   locale.setLang(detectLang(langs.filter((lang) => lang !== null)));
   // The page language follows the game language: screen readers, hyphenation, portal checks.
-  document.documentElement.lang = locale.getLang();
-  locale.onLangChange((lang) => (document.documentElement.lang = lang));
+  const updateDocument = () => {
+    document.documentElement.lang = locale.getLang();
+    document.title = locale.t('menu_title');
+  };
+  updateDocument();
+  locale.onLangChange(updateDocument);
 
   const game = startGame(gameContainer);
   bindViewport(game);

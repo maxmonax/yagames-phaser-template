@@ -10,6 +10,11 @@ export const ru: LocaleData = {
   settings_title: 'Настройки',
   pause_title: 'Пауза',
   language_title: 'Язык',
+  load_error: 'Не удалось загрузить игру',
+  load_retry: 'Повторить',
+  ad_label: 'Реклама',
+  ad_unavailable: 'Реклама недоступна',
+  ad_retry: 'Повтор через {seconds} с',
   ad_soon: 'Реклама через',
 
   // Russian has three plural forms: 1 шар, 2 шара, 5 шаров.
@@ -20,5 +25,5 @@ export const ru: LocaleData = {
   demo_result_score: '{count} {count|шар|шара|шаров}',
   demo_result_record: 'Новый рекорд!',
   demo_btn_again: 'Ещё раз',
-  demo_btn_continue: '+{seconds} с за рекламу',
+  demo_btn_continue: '+{seconds} с',
 };

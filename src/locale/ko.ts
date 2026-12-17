@@ -11,6 +11,11 @@ export const ko: LocaleData = {
   settings_title: '설정',
   pause_title: '일시 정지',
   language_title: '언어',
+  load_error: '게임을 불러오지 못했습니다',
+  load_retry: '다시 시도',
+  ad_label: '광고',
+  ad_unavailable: '광고가 없습니다',
+  ad_retry: '{seconds}초 후 다시 시도',
   ad_soon: '광고 시작까지',
 
   demo_subtitle: '데모: {seconds}초 안에 최대한 많은 버블을 터뜨리세요',
@@ -19,5 +24,5 @@ export const ko: LocaleData = {
   demo_result_score: '버블 {count}개',
   demo_result_record: '신기록!',
   demo_btn_again: '다시 하기',
-  demo_btn_continue: '광고 보고 +{seconds}초',
+  demo_btn_continue: '+{seconds}초',
 };
