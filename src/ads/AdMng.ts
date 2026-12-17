@@ -3,122 +3,163 @@ import { PauseMng } from '../pause/PauseMng';
 import { PlatformMng } from '../platform/PlatformMng';
 import { LogMng } from '../utils/LogMng';
 
-/**
- * Ads for the game code. One ad at a time.
- *
- * - From the request on the game stops (`adWait`), so the ad opens over the screen the player
- *   has left. The sound stops only when the ad really starts (`ad`): the SDK may answer that
- *   there is no ad (CrazyGames asks for it).
- * - An SDK that does not start the ad within `Config.ADS.START_TIMEOUT_MS` does not hold the
- *   game: it goes on as if there were no ad. If the ad still starts later, the game stops
- *   again until it is over.
- * - Interstitials keep `Config.ADS.INTERSTITIAL_INTERVAL_MS` apart and after the game has
- *   loaded, unless the platform paces them itself (`IPlatform.interstitialIntervalMs`).
- *
- * ```ts
- * await AdMng.showInterstitial(); // at a natural break: before a new round, between levels
- * if (await AdMng.showRewarded()) giveReward();
- * ```
- */
-export class AdMng {
-  private static busy = false;
-  private static lastAdAt = -Infinity;
+export type RewardedOutcome = 'earned' | 'skipped' | 'unavailable' | 'busy' | 'timeout' | 'error';
 
-  /** Whether the platform shows ads at all. Hide rewarded buttons when it does not. */
+/** One request at a time. An SDK can still open an old ad after the request timed out. */
+export class AdMng {
+  private static pending: symbol | null = null;
+  private static showing = new Set<symbol>();
+  private static latestOffer: symbol | null = null;
+  private static lastAdAt = -Infinity;
+  private static retryAt = -Infinity;
+  private static lastRewarded: RewardedOutcome | null = null;
+
+  /** Whether this platform supports ads, even when none can be offered right now. */
   static isAvailable(): boolean {
     return PlatformMng.hasAds;
   }
 
-  /** An ad is requested or on screen, or the SDK has not answered the last request yet. */
   static isBusy(): boolean {
-    return AdMng.busy;
+    return AdMng.pending !== null || AdMng.showing.size > 0;
   }
 
-  /**
-   * Whether `showInterstitial()` would request an ad now. On platforms that pace ads
-   * themselves the platform may still decide not to show it.
-   */
-  static canShowInterstitial(): boolean {
-    const since = Math.max(AdMng.lastAdAt, PlatformMng.loadedAt ?? -Infinity);
+  static isRewardedReady(): boolean {
+    return AdMng.canRequest() && Date.now() >= AdMng.retryAt;
+  }
+
+  static status() {
+    return {
+      busy: AdMng.isBusy(),
+      rewardedReady: AdMng.isRewardedReady(),
+      retryMs: Math.max(0, AdMng.retryAt - Date.now()),
+      lastRewarded: AdMng.lastRewarded,
+    };
+  }
+
+  private static canRequest(): boolean {
     return (
-      AdMng.isAvailable() && !AdMng.busy && Date.now() - since >= PlatformMng.interstitialIntervalMs
+      AdMng.isAvailable() &&
+      PlatformMng.loadedAt !== null &&
+      !AdMng.isBusy() &&
+      !PauseMng.isPaused()
     );
   }
 
-  /** Shows an interstitial if one can be shown now. Resolves when the game can continue. */
+  static canShowInterstitial(): boolean {
+    const since = Math.max(AdMng.lastAdAt, PlatformMng.loadedAt ?? -Infinity);
+    return AdMng.canRequest() && Date.now() - since >= PlatformMng.interstitialIntervalMs;
+  }
+
+  /** At a natural break. Wait for any overlapping platform, rotation or browser pause too. */
   static async showInterstitial(): Promise<void> {
-    if (!AdMng.canShowInterstitial()) return;
-    await AdMng.run('Interstitial', (started) => PlatformMng.showInterstitial(started), undefined);
+    if (AdMng.canShowInterstitial()) await AdMng.run('interstitial');
+  }
+
+  /** Simple boolean API. For a bonus tied to one screen use the shared RewardedButton. */
+  static async showRewarded(onLateEarned?: () => void): Promise<boolean> {
+    return (await AdMng.requestRewarded(onLateEarned)) === 'earned';
   }
 
   /**
-   * Shows a rewarded ad. Resolves with `true` if the reward should be given, `false` when there
-   * is no ad: the player should be able to try again.
+   * Only 'earned' pays. After a timeout the original offer can still receive a late
+   * confirmation via onLateEarned, once, unless a newer offer has been requested.
+   * Check that the offer still belongs to the player before applying such a bonus.
    */
-  static async showRewarded(): Promise<boolean> {
-    if (!AdMng.isAvailable() || AdMng.busy) return false;
-    return AdMng.run('Rewarded ad', (started) => PlatformMng.showRewarded(started), false);
+  static async requestRewarded(onLateEarned?: () => void): Promise<RewardedOutcome> {
+    if (AdMng.isBusy() || PauseMng.isPaused()) return 'busy';
+    if (!AdMng.isRewardedReady()) return 'unavailable';
+    return AdMng.run('rewarded', onLateEarned);
   }
 
-  /** Forgets the time of the last ad. For tests. */
   static reset(): void {
-    AdMng.busy = false;
+    AdMng.pending = null;
+    AdMng.showing.clear();
+    AdMng.latestOffer = null;
     AdMng.lastAdAt = -Infinity;
+    AdMng.retryAt = -Infinity;
+    AdMng.lastRewarded = null;
   }
 
-  /**
-   * Requests an ad and resolves with its result, or with `noAd` if it has not started in time.
-   * The game is free again once it resolves; `busy` lasts until the SDK answers.
-   */
-  private static run<T>(
-    name: string,
-    show: (started: () => void) => Promise<T>,
-    noAd: T
-  ): Promise<T> {
-    AdMng.busy = true;
+  private static run(
+    kind: 'interstitial' | 'rewarded',
+    onLateEarned?: () => void
+  ): Promise<RewardedOutcome> {
+    const rewarded = kind === 'rewarded';
+    const id = Symbol(kind);
+    AdMng.pending = id;
+    if (rewarded) AdMng.latestOffer = id;
     PauseMng.pause('adWait');
 
-    return new Promise<T>((resolve) => {
-      let answered = false;
+    return new Promise((resolve) => {
       let started = false;
       let finished = false;
-      const answer = (value: T) => {
-        if (answered) return;
-        answered = true;
-        resolve(value);
+      let timedOut = false;
+      let timer: ReturnType<typeof setTimeout>;
+
+      const releaseWait = () => {
+        if (AdMng.pending !== id) return;
+        AdMng.pending = null;
+        PauseMng.resume('adWait');
       };
 
-      const timer = setTimeout(() => {
-        LogMng.warn(`${name}: no ad in ${Config.ADS.START_TIMEOUT_MS} ms, the game goes on`);
-        PauseMng.resume('adWait');
-        answer(noAd);
-      }, Config.ADS.START_TIMEOUT_MS);
+      const answer = (outcome: RewardedOutcome) => {
+        clearTimeout(timer);
+        const first = !timedOut;
+        if (outcome === 'timeout') timedOut = true;
+        else finished = true;
+
+        // A no-fill or an error before a rewarded ad opened is not an ad break.
+        if (!rewarded || started || outcome === 'earned') AdMng.lastAdAt = Date.now();
+        if (AdMng.latestOffer === id && (first || outcome === 'earned' || outcome === 'skipped')) {
+          AdMng.lastRewarded = outcome;
+          AdMng.retryAt =
+            outcome === 'earned' || outcome === 'skipped'
+              ? -Infinity
+              : Date.now() + Config.ADS.REWARDED_RETRY_MS;
+        }
+        releaseWait();
+        if (AdMng.showing.delete(id) && AdMng.showing.size === 0) PauseMng.resume('ad');
+
+        // A second SDK notification cannot settle the promise again. If an ad really
+        // paid after the deadline, deliver that confirmation to its original owner.
+        void PauseMng.whenRunning().then(() => {
+          if (first) resolve(outcome);
+          else if (outcome === 'earned' && AdMng.latestOffer === id) onLateEarned?.();
+        });
+      };
+
+      const timeout = () => {
+        LogMng.warn(`${kind} ad: no ${started ? 'close' : 'start'} from the SDK`);
+        answer('timeout');
+      };
+      timer = setTimeout(
+        timeout,
+        rewarded ? Config.ADS.REWARDED_START_TIMEOUT_MS : Config.ADS.START_TIMEOUT_MS
+      );
 
       const onStarted = () => {
         if (started || finished) return;
         started = true;
         clearTimeout(timer);
-        // Also after the timeout: the game has gone on, and stops again under the ad.
+        timer = setTimeout(timeout, Config.ADS.CLOSE_TIMEOUT_MS);
+        // Keep overlapping late ads separate. Only the last close can unmute the game.
+        AdMng.showing.add(id);
         PauseMng.pause('ad');
-        PauseMng.resume('adWait');
+        releaseWait();
       };
 
-      const finish = (value: T) => {
-        finished = true;
-        clearTimeout(timer);
-        if (answered && started) LogMng.warn(`${name}: shown after the game had gone on`);
-        // A rewarded ad also restarts the interstitial timer: no two ads in a row.
-        AdMng.lastAdAt = Date.now();
-        PauseMng.resume('ad');
-        PauseMng.resume('adWait');
-        AdMng.busy = false;
-        answer(value);
+      const request = async () => {
+        if (rewarded) return PlatformMng.showRewarded(onStarted);
+        await PlatformMng.showInterstitial(onStarted);
+        return false;
       };
-
-      (async () => show(onStarted))().then(finish, (e: unknown) => {
-        LogMng.warn(`${name} failed`, e);
-        finish(noAd);
-      });
+      request().then(
+        (earned) => answer(earned ? 'earned' : started ? 'skipped' : 'unavailable'),
+        (e: unknown) => {
+          LogMng.warn(`${kind} ad failed`, e);
+          answer('error');
+        }
+      );
     });
   }
 }

@@ -30,6 +30,7 @@ describe('AdMng', () => {
     platform = new FakePlatform();
     await PlatformMng.init(noMute, platform);
     AdMng.reset();
+    PlatformMng.loadingFinished();
   });
 
   afterEach(() => {
@@ -64,9 +65,9 @@ describe('AdMng', () => {
     await shown;
 
     expect(PauseMng.isPaused()).toBe(false);
-    // The SDK has not answered yet: no other ad meanwhile.
-    expect(AdMng.isBusy()).toBe(true);
-    expect(await AdMng.showRewarded()).toBe(false);
+    // A missing callback cannot lock out all other ads for the rest of the session.
+    expect(AdMng.isBusy()).toBe(false);
+    expect(await AdMng.showRewarded()).toBe(true);
   });
 
   it('stops the game again when the ad starts late', async () => {
@@ -85,17 +86,104 @@ describe('AdMng', () => {
     expect(AdMng.isBusy()).toBe(false);
   });
 
-  it('gives no reward when the rewarded ad does not start in time', async () => {
+  it('pays a video that opens later than the interstitial deadline exactly once', async () => {
     const ad = manualAd<boolean>(platform, 'showRewarded');
-
-    const watched = AdMng.showRewarded();
-    await vi.advanceTimersByTimeAsync(START_TIMEOUT_MS);
-    await expect(watched).resolves.toBe(false);
-
+    const late = vi.fn();
+    const watched = AdMng.showRewarded(late);
+    await vi.advanceTimersByTimeAsync(START_TIMEOUT_MS + 100);
+    expect(PauseMng.has('adWait')).toBe(true);
     ad.start();
     ad.end(true);
-    await vi.advanceTimersByTimeAsync(0);
+    ad.end(true);
+    await expect(watched).resolves.toBe(true);
+    expect(late).not.toHaveBeenCalled();
     expect(PauseMng.isPaused()).toBe(false);
+  });
+
+  it('releases a silent SDK, then pays a late confirmation only to the same offer', async () => {
+    const ad = manualAd<boolean>(platform, 'showRewarded');
+    const late = vi.fn();
+    const result = AdMng.requestRewarded(late);
+    await vi.advanceTimersByTimeAsync(Config.ADS.REWARDED_START_TIMEOUT_MS);
+    await expect(result).resolves.toBe('timeout');
+    expect(AdMng.status()).toMatchObject({ busy: false, rewardedReady: false });
+    expect(PauseMng.isPaused()).toBe(false);
+    ad.start();
+    expect(PauseMng.isMuted()).toBe(true);
+    ad.end(true);
+    ad.end(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(late).toHaveBeenCalledTimes(1);
+    expect(AdMng.status()).toMatchObject({ lastRewarded: 'earned', rewardedReady: true });
+  });
+
+  it('does not give stale rewards or lift a newer pause when a timed-out request wakes up', async () => {
+    const old = manualAd<boolean>(platform, 'showRewarded');
+    const late = vi.fn();
+    const first = AdMng.requestRewarded(late);
+    await vi.advanceTimersByTimeAsync(
+      Config.ADS.REWARDED_START_TIMEOUT_MS + Config.ADS.REWARDED_RETRY_MS
+    );
+    await expect(first).resolves.toBe('timeout');
+    const next = manualAd<boolean>(platform, 'showRewarded');
+    const second = AdMng.requestRewarded();
+    old.start();
+    expect(PauseMng.has('adWait')).toBe(true);
+    next.start();
+    old.end(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(PauseMng.has('ad')).toBe(true);
+    next.end(false);
+    await expect(second).resolves.toBe('skipped');
+    expect(late).not.toHaveBeenCalled();
+    expect(AdMng.status()).toMatchObject({ lastRewarded: 'skipped', retryMs: 0 });
+  });
+
+  it('requires a loaded, unpaused game, and cools down only after an unsuccessful request', async () => {
+    await PlatformMng.init(noMute, platform);
+    expect(AdMng.isRewardedReady()).toBe(false);
+    PlatformMng.loadingFinished();
+    PauseMng.pause('platform');
+    await expect(AdMng.requestRewarded()).resolves.toBe('busy');
+    PauseMng.resume('platform');
+    expect(AdMng.isRewardedReady()).toBe(true);
+    platform.showRewarded.mockResolvedValueOnce(false);
+    await expect(AdMng.requestRewarded()).resolves.toBe('unavailable');
+    expect(AdMng.status().retryMs).toBe(Config.ADS.REWARDED_RETRY_MS);
+    await expect(AdMng.requestRewarded()).resolves.toBe('unavailable');
+    expect(platform.showRewarded).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(Config.ADS.REWARDED_RETRY_MS);
+    await expect(AdMng.requestRewarded()).resolves.toBe('earned');
+  });
+
+  it('postpones the reward while a hidden tab or the platform still holds the game', async () => {
+    const ad = manualAd<boolean>(platform, 'showRewarded');
+    const done = vi.fn();
+    const result = AdMng.requestRewarded().then(done);
+    ad.start();
+    PauseMng.pause('platform');
+    PauseMng.pause('hidden');
+    ad.end(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(PauseMng.activeReasons()).toEqual(['platform', 'hidden']);
+    PauseMng.resume('platform');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(done).not.toHaveBeenCalled();
+    PauseMng.resume('hidden');
+    await result;
+    expect(done).toHaveBeenCalledExactlyOnceWith('earned');
+  });
+
+  it('recovers a missing close without muting or unmuting on behalf of the platform', async () => {
+    const ad = manualAd<boolean>(platform, 'showRewarded');
+    const result = AdMng.requestRewarded();
+    ad.start();
+    PauseMng.pause('platform');
+    await vi.advanceTimersByTimeAsync(Config.ADS.CLOSE_TIMEOUT_MS);
+    expect(AdMng.isBusy()).toBe(false);
+    expect(PauseMng.isMuted()).toBe(true);
+    PauseMng.resume('platform');
+    await expect(result).resolves.toBe('timeout');
   });
 
   it('does not time out an ad that has started', async () => {
@@ -140,6 +228,8 @@ describe('AdMng', () => {
 
   it('restarts the interstitial interval after a rewarded ad', async () => {
     platform.interstitialIntervalMs = undefined;
+    vi.advanceTimersByTime(INTERVAL_MS);
+    expect(AdMng.canShowInterstitial()).toBe(true);
 
     await AdMng.showRewarded();
 
@@ -165,6 +255,7 @@ describe('AdMng', () => {
     platform.showRewarded.mockRejectedValue(new Error('no fill'));
 
     await expect(AdMng.showRewarded()).resolves.toBe(false);
+    expect(AdMng.status()).toMatchObject({ lastRewarded: 'error', rewardedReady: false });
     expect(PauseMng.isPaused()).toBe(false);
   });
 

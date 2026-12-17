@@ -185,7 +185,7 @@ export class GameScene extends BaseScene {
       score,
       best: SaveMng.get('best'),
       isRecord,
-      canContinue: !this._round.extended && AdMng.isAvailable(),
+      canContinue: !this._round.extended && AdMng.isRewardedReady(),
       continueSeconds: CONTINUE_SECONDS,
     });
 

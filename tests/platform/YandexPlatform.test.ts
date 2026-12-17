@@ -160,7 +160,7 @@ describe('YandexPlatform', () => {
 
     const failed = platform.showRewarded(noop);
     sdk.adv.lastCallbacks.onError?.(new Error('no fill'));
-    await expect(failed).resolves.toBe(false);
+    await expect(failed).rejects.toThrow('no fill');
   });
 
   it('reads and writes the score of the player in the leaderboard', async () => {

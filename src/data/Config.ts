@@ -64,6 +64,12 @@ export const Config = {
      * an ad that starts later pauses the game again until it is over.
      */
     START_TIMEOUT_MS: 5_000,
+    /** Rewarded video can take longer to start than an interstitial. */
+    REWARDED_START_TIMEOUT_MS: 15_000,
+    /** Suppress offers briefly if a rewarded video was unavailable. */
+    REWARDED_RETRY_MS: 60_000,
+    /** Last resort if an ad opens and the SDK never signals its end. */
+    CLOSE_TIMEOUT_MS: 180_000,
   },
 
   /**

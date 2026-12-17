@@ -1,8 +1,8 @@
 import * as Phaser from 'phaser';
-import { AdMng } from '@/ads/AdMng';
 import type { MyTextButton } from '@/gui/basic/MyTextButton';
 import { textButton } from '@/gui/buttons';
 import { Popup } from '@/gui/popup/Popup';
+import { RewardedButton } from '@/gui/RewardedButton';
 import { cssColor, Theme } from '@/gui/Theme';
 import { t } from '@/locale/LocaleMng';
 import { skipNextRoundBreak } from './roundBreak';
@@ -27,7 +27,7 @@ export class ResultPopup extends Popup<ResultAnswer> {
   protected _className = 'ResultPopup';
   private _score: Phaser.GameObjects.Text;
   private _record: Phaser.GameObjects.Text;
-  private _btnContinue?: MyTextButton;
+  private _btnContinue?: RewardedButton;
   private _btnAgain: MyTextButton;
   private _btnMenu: MyTextButton;
 
@@ -49,11 +49,15 @@ export class ResultPopup extends Popup<ResultAnswer> {
 
     let y = top + 490;
     if (info.canContinue) {
-      this._btnContinue = textButton(scene, '', this.onContinueClick, this, {
-        width: BUTTON_WIDTH,
-        skin: Theme.skin.reward,
-        icon: 'icons/video',
-      });
+      this._btnContinue = new RewardedButton(
+        scene,
+        () => t('demo_btn_continue', { seconds: info.continueSeconds }),
+        () => {
+          skipNextRoundBreak();
+          this.close('continue');
+        },
+        BUTTON_WIDTH
+      );
       this.content.add(this._btnContinue.setPosition(0, y));
       y += BUTTON_STEP;
     }
@@ -75,23 +79,17 @@ export class ResultPopup extends Popup<ResultAnswer> {
   }
 
   protected updateTexts(): void {
-    const { score, best, isRecord, continueSeconds } = this.info;
+    const { score, best, isRecord } = this.info;
     this.setTitle(t('demo_result_title'));
     this._score.setText(t('demo_result_score', { count: score }));
     this._record.setText(isRecord ? t('demo_result_record') : t('demo_best', { count: best }));
-    this._btnContinue?.setText(t('demo_btn_continue', { seconds: continueSeconds }));
     this._btnAgain.setText(t('demo_btn_again'));
     this._btnMenu.setText(t('btn_menu'));
   }
 
-  private async onContinueClick(): Promise<void> {
-    if (!this._btnContinue) return;
-    this._btnContinue.disabled = true;
-    if (await AdMng.showRewarded()) {
-      skipNextRoundBreak();
-      this.close('continue');
-    } else {
-      this._btnContinue.disabled = false;
-    }
+  protected close(result: ResultAnswer): void {
+    this._btnContinue?.cancel();
+    this._btnAgain.disabled = this._btnMenu.disabled = true;
+    super.close(result);
   }
 }

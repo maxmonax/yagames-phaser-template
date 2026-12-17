@@ -147,7 +147,7 @@ export class YandexPlatform implements IPlatform {
 
   showRewarded(started: () => void): Promise<boolean> {
     const sdk = this.getSdk();
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       let rewarded = false;
       sdk.adv.showRewardedVideo({
         callbacks: {
@@ -157,8 +157,8 @@ export class YandexPlatform implements IPlatform {
           },
           onClose: () => resolve(rewarded),
           onError: (error) => {
-            LogMng.warn('Yandex: rewarded ad error', error);
-            resolve(false);
+            if (rewarded) resolve(true);
+            else reject(error);
           },
         },
       });
