@@ -16,17 +16,29 @@ describe('dev ad simulator', () => {
     vi.useRealTimers();
   });
 
-  it.each(['1', 'skip', 'slow'])('shows and removes an overlay for mode %s', async (mode) => {
+  it.each(['1', 'skip'])('shows and removes an overlay for mode %s', async (mode) => {
     const result = simulateAd('rewarded', mode, started);
-    if (mode === 'slow') {
-      await vi.advanceTimersByTimeAsync(Config.ADS.START_TIMEOUT_MS);
-      expect(started).not.toHaveBeenCalled();
-    }
     await vi.advanceTimersToNextTimerAsync();
     expect(started).toHaveBeenCalledOnce();
     expect(document.body.appendChild).toHaveBeenCalledWith(overlay);
     await vi.runAllTimersAsync();
     await expect(result).resolves.toBe(mode !== 'skip');
+    expect(overlay.remove).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['interstitial', Config.ADS.START_TIMEOUT_MS],
+    ['rewarded', Config.ADS.REWARDED_START_TIMEOUT_MS],
+  ] as const)('opens a slow %s ad one second after its deadline', async (kind, timeout) => {
+    const result = simulateAd(kind, 'slow', started);
+    await vi.advanceTimersByTimeAsync(timeout + 999);
+    expect(started).not.toHaveBeenCalled();
+    expect(document.body.appendChild).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(started).toHaveBeenCalledOnce();
+    expect(document.body.appendChild).toHaveBeenCalledWith(overlay);
+    await vi.runAllTimersAsync();
+    await expect(result).resolves.toBe(true);
     expect(overlay.remove).toHaveBeenCalledOnce();
   });
 

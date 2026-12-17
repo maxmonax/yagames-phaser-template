@@ -7,7 +7,9 @@ export async function simulateAd(
   mode: string | null,
   started: () => void
 ): Promise<boolean> {
-  await delay(mode === 'slow' ? Config.ADS.START_TIMEOUT_MS + 1000 : 250);
+  const timeout =
+    kind === 'rewarded' ? Config.ADS.REWARDED_START_TIMEOUT_MS : Config.ADS.START_TIMEOUT_MS;
+  await delay(mode === 'slow' ? timeout + 1000 : 250);
   if (mode === 'none') return false;
   if (mode === 'error') throw new Error('Simulated ad error');
 
