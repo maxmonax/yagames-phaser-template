@@ -64,14 +64,15 @@ test.describe('a phone', () => {
     page,
   }) => {
     const game = await openGame(page, 'web');
-    // The game loads while the player is asked to rotate the phone.
-    await game.loaded();
-
+    // Resources load behind the overlay. Ready waits until the game is playable.
+    await expect(page.locator('#startup')).toHaveCount(0);
+    expect(await page.evaluate(() => window.__gameEvents)).not.toContain('LOADED');
     await expect(page.locator('.rotate-image-container')).toBeVisible();
     await expect(page.locator('canvas')).toBeHidden();
 
     await page.setViewportSize({ width: 844, height: 390 });
 
+    await game.loaded();
     await expect(page.locator('.rotate-image-container')).toBeHidden();
     await expect(page.locator('canvas')).toBeVisible();
     // 1080 game pixels high, as wide as the 844×390 screen allows.

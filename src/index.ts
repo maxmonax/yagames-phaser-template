@@ -91,7 +91,7 @@ function bindSaveFlush(): void {
   });
 }
 
-async function boot(): Promise<void> {
+export async function boot(): Promise<void> {
   // First of all: the errors of the startup itself are worth seeing too.
   if (DevParams.debug) ErrorOverlay.attach();
 
@@ -131,10 +131,4 @@ async function boot(): Promise<void> {
   bindViewport(game);
   bindGamePause(game);
   if (DevParams.debug) FpsMeter.attach(game);
-}
-
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', () => void boot());
-} else {
-  void boot();
 }
