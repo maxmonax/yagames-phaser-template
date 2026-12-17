@@ -26,6 +26,7 @@ for (const platform of Object.keys(PLATFORMS) as PlatformId[]) {
     } else {
       const expected = SDK_CALLS[platform];
       expect(calls[0]).toBe(expected.init);
+      expect(calls).not.toContain('ready-before-loader-removed');
       // The portal hears "loading finished" exactly once.
       expect(calls.filter((call) => call === expected.loaded)).toHaveLength(1);
     }

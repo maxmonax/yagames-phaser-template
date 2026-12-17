@@ -7,6 +7,14 @@ declare global {
   interface Window {
     /** Calls recorded by the mock SDKs in `e2e/mocks`. */
     __sdkCalls?: string[];
+    __sdkEvent?: (event: 'game_api_pause' | 'game_api_resume') => void;
+    __sdkConfig?: {
+      lang?: string;
+      initDelay?: number;
+      read?: 'blocked' | 'failed';
+      record?: unknown;
+    };
+    __cloudWrite?: Record<string, unknown>;
     /** Types of the `gameEvent`s the game has sent to the page. */
     __gameEvents?: string[];
   }
@@ -31,7 +39,11 @@ export type GameUnderTest = {
 
 export type OpenOptions = {
   /** `mock` (default): the SDK is replaced by `e2e/mocks/<platform>.js`. `missing`: it fails to load. */
-  sdk?: 'mock' | 'missing';
+  sdk?: 'mock' | 'missing' | 'stalled';
+  missingEntry?: boolean;
+  missingAtlas?: boolean;
+  nested?: boolean;
+  debug?: boolean;
 };
 
 /**
@@ -48,6 +60,7 @@ export async function openGame(
     throw new Error(`No build in dist/${platform}. Run: npm run build:all`);
   }
 
+  const prefix = options.nested ? '/portal/games/42/' : '/';
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(`page error: ${error.message}`));
   page.on('console', (message) => {
@@ -60,6 +73,7 @@ export async function openGame(
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url());
     if (url.href === sdkUrl) {
+      if (options.sdk === 'stalled') return;
       if (options.sdk === 'missing') return route.fulfill({ status: 404, body: 'Not found' });
       return route.fulfill({ path: join(import.meta.dirname, 'mocks', `${platform}.js`) });
     }
@@ -68,10 +82,18 @@ export async function openGame(
       problems.push(`external request: ${url.href}`);
       return route.abort();
     }
-    const file = join(
-      dist,
-      decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname)
-    );
+    if (!url.pathname.startsWith(prefix)) {
+      problems.push('asset outside game root: ' + url.pathname);
+      return route.abort();
+    }
+    const asset = decodeURIComponent(url.pathname.slice(prefix.length)) || 'index.html';
+    if (options.missingEntry && asset.startsWith('bundle/') && asset.endsWith('.js')) {
+      return route.fulfill({ status: 404, body: 'Missing application script' });
+    }
+    if (options.missingAtlas && asset.endsWith('atlases/game.png')) {
+      return route.fulfill({ status: 404, body: 'Missing test atlas' });
+    }
+    const file = join(dist, asset);
     if (!existsSync(file)) return route.fulfill({ status: 404, body: 'Not found' });
     return route.fulfill({ path: file });
   });
@@ -83,9 +105,11 @@ export async function openGame(
     });
   });
 
-  await page.goto(`${ORIGIN}/`);
+  await page.goto(ORIGIN + prefix + (options.debug ? '#debug' : ''), {
+    waitUntil: 'domcontentloaded',
+  });
   const canvas = page.locator('canvas');
-  await canvas.waitFor({ state: 'attached' });
+  if (!options.missingEntry) await canvas.waitFor({ state: 'attached' });
 
   return {
     problems,
