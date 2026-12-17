@@ -3,9 +3,9 @@
 //   npm run init -- my-game "My Game"
 //
 // Sets the package name and version, the page title, the save key and the title on
-// the menu screen, moves the template's README to TEMPLATE.md and removes itself.
+// the menu screen, keeps both template READMEs under TEMPLATE.* and removes itself.
 // The demo round is left in place as a working example: the list of what to delete
-// is in TEMPLATE.md, "Starting a new game".
+// is in docs/GUIDE.md, "Starting a new game".
 import { existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
@@ -84,18 +84,26 @@ for (const locale of locales) {
   replaceIn(`src/locale/${locale}`, /menu_title: (['"]).*\1,/, `menu_title: ${quote(title)},`);
 }
 
-// The template's README stays as a reference under another name.
-renameSync(join(root, 'README.md'), join(root, 'TEMPLATE.md'));
+// Keep the language switch working after the template gets its own README.
+for (const suffix of ['.md', '.en.md']) {
+  const file = `TEMPLATE${suffix}`;
+  renameSync(join(root, `README${suffix}`), join(root, file));
+  write(
+    file,
+    read(file).replaceAll('README.en.md', 'TEMPLATE.en.md').replaceAll('README.md', 'TEMPLATE.md')
+  );
+}
 write(
   'README.md',
   [
     `# ${title}`,
     '',
-    'Built on a Phaser + TypeScript + Vite template. The scripts, the project structure',
-    'and the platform builds are described in [TEMPLATE.md](TEMPLATE.md).',
+    'Built with Phaser 3, TypeScript and Vite.',
+    '',
+    '[Русский](TEMPLATE.md) · [English](TEMPLATE.en.md) · [Developer guide](docs/GUIDE.md)',
     '',
     '```sh',
-    'npm install',
+    'npm ci',
     'npm run dev        # http://localhost:9100',
     'npm run check      # types, lint, formatting, unit tests',
     'npm run build:all  # dist/<platform>',
@@ -103,14 +111,7 @@ write(
     '',
   ].join('\n')
 );
-console.log('✓ README.md (the template guide is now TEMPLATE.md)');
-
-// The guides that link to the template README.
-for (const file of ['AGENTS.md', 'docs/ROADMAP.md']) {
-  if (!existsSync(join(root, file))) continue;
-  write(file, read(file).replaceAll('README.md', 'TEMPLATE.md'));
-  console.log(`✓ ${file}`);
-}
+console.log('✓ README.md (the template guides are now TEMPLATE.md and TEMPLATE.en.md)');
 
 rmSync(fileURLToPath(import.meta.url));
 
@@ -119,4 +120,4 @@ console.log(`
   - replace the icons in public/assets/icons/
   - set the game size and orientation in src/data/Config.ts
   - translate the title in src/locale/ if it differs between languages
-  - see "Starting a new game" in TEMPLATE.md for the rest, including how to remove the demo`);
+  - see "Starting a new game" in docs/GUIDE.md for the rest, including how to remove the demo`);

@@ -1,74 +1,125 @@
-# Yandex Games Template (Phaser 3 + TypeScript)
-Шаблон для создания игр под платформу Yandex Games с использованием Phaser 3, TypeScript и Webpack.
+![Шаблон для Яндекс Игр на Phaser 3.90, TypeScript и Vite](docs/images/cover.svg)
 
-## 🚀 Быстрый старт
-Открываем в **IDE** папку **yagames-phaser-template**
+<p align="center">
+  <strong>Русский</strong> · <a href="README.en.md">English</a>
+  &nbsp; / &nbsp;
+  <a href="#быстрый-старт">Быстрый&nbsp;старт</a> ·
+  <a href="#сборка-для-яндекс-игр">Сборка&nbsp;для&nbsp;Яндекс&nbsp;Игр</a> ·
+  <a href="docs/GUIDE.md">Руководство</a> ·
+  <a href="#переход-с-webpack">Переход&nbsp;с&nbsp;Webpack</a>
+</p>
 
-Устанавливаем зависимости
+**Шаблон для Яндекс Игр на Phaser 3.90.0** с рекламой, облачными сохранениями и меню на 10 языках.
+Попробуйте демо — лопните как можно больше шаров за 20 секунд. В конце раунда игра сохранит
+рекорд и предложит ещё 10 секунд за просмотр рекламы.
 
-```npm i```
+<p align="center">
+  <img src="docs/images/ru-menu.jpg" width="32%" alt="Главное меню с выбором языка и настройками">
+  <img src="docs/images/game.jpg" width="32%" alt="Игровой раунд с таймером, счётом и цветными шарами">
+  <img src="docs/images/ru-result.jpg" width="32%" alt="Новый рекорд и возможность продолжить игру за рекламу">
+</p>
 
-Доступные команды
+## Быстрый старт
 
-```npm run dev``` - Запуск development сервера
+Установите [Node.js](https://nodejs.org/) версии **22.12 или новее**. В CI используется Node.js 24.
+Все команды выполняются из корня проекта.
 
-```npm run dev:open``` - Запуск development сервера с автоматическим открытием в браузере
-
-```npm run build:prod``` - Сборка проекта для production в папку build
-
-```npm run archive``` - Создание zip-архива из папки build (требует предварительной сборки)
-
-```npm run build:archive``` - Сборка проекта и создание zip-архива build.zip
-
-
-## 🎮 Особенности
-Шаблон основан на игре "Чёрные Анектоды" которая прошла все проверки и была опубликована на платформе YAGames.
-
-Phaser 3 - современный игровой движок для 2D игр
-
-TypeScript - строгая типизация для надежности кода
-
-Webpack - сборка и оптимизация проекта
-
-Yandex Games SDK - используются [официальные @types SDK](https://yandex.ru/dev/games/doc/ru/sdk/typescript)
-
-## 🔧 Отладка
-Для активации режима отладки добавьте ```#debug``` к URL вашей игры: ```http://localhost:9100#debug```
-
-В режиме отладки:
-
-активируется флаг отладки - **Params.isDebugMode = true**
-
-Вывод панели **Stats** - реализован как Phaser Plugin "StatsPlugin"
-
-Вывод подробных логов в консоль
-
-## 📁 Структура проекта
-
-**yagames-phaser-template** - папка проекта игры
-
-**tp-projects** - папка TexturePacker проекта с графикой игры
-
-## 🛠 Разработка
-Откройте в **IDE** папку **yagames-phaser-template**
-
-Запустите development сервер: **npm run dev** или **npm run dev:open**
-
-Откройте браузер по указанному адресу
-
-Редактируйте код в папке src/
-
-## 📦 Сборка
-Для подготовки игры к публикации на Yandex Games:
-
-```bash
-npm run build:prod
+```sh
+git clone https://github.com/maxmonax/yagames-phaser-template.git my-game
+cd my-game
+npm ci
+npm run dev
 ```
-Собранные файлы будут размещены в папке build/.
 
-## 🔗 Полезные ссылки
-[Yandex Games Documentation](https://yandex.ru/dev/games/)
+Откройте [localhost:9100](http://localhost:9100). Для локальной разработки Vite запускает
+веб-версию с имитацией рекламы. Можно сразу [начать раунд](http://localhost:9100/?scene=GameScene)
+или [включить счётчик FPS и вывод ошибок](http://localhost:9100/#debug).
 
-[Phaser 3 Documentation](https://phaser.io/tutorials/getting-started-with-phaser-launcher)
+## Сборка для Яндекс Игр
 
-[TypeScript Documentation](https://www.typescriptlang.org/)
+```sh
+npm run build:yandex
+npm run zip -- yandex
+```
+
+Загрузите в черновик игры **`dist/<имя>-yandex-<версия>.zip`**. В корне архива уже лежит
+`index.html`. Vite подключает `/sdk.js` только в сборке для Яндекса.
+
+> [!TIP]
+> Для проверки с SDK после сборки выполните `npx @yandex-games/sdk-dev-proxy -p dist/yandex`.
+> Сам по себе `npm run dev:yandex` не предоставляет `/sdk.js`. Если SDK недоступен, игра
+> запустится в веб-режиме без рекламы. [Как проверить интеграцию](docs/GUIDE.md#yandex-games)
+
+### Что делает интеграция
+
+| Возможность | Поведение в игре |
+| --- | --- |
+| Загрузка и пауза | Игра вызывает `LoadingAPI.ready()`, когда игрок может начать, сообщает о начале и конце игрового процесса и обрабатывает паузы от SDK. |
+| Реклама | Между раундами доступна полноэкранная реклама. Бонус за видео выдаётся после подтверждения от SDK. |
+| Сохранения | Прогресс и настройки хранятся в данных игрока. Если они недоступны, адаптер использует хранилище SDK. |
+| Язык | Игра берёт язык из SDK и запоминает выбор игрока в меню. В демо есть 10 переводов. |
+| Таблица лидеров | Чтобы отправлять рекорды, создайте числовую таблицу по убыванию и укажите её техническое имя в [`Config.YANDEX_LEADERBOARD`](src/data/Config.ts). По умолчанию отправка выключена. |
+
+Вызовы SDK собраны в [`YandexPlatform.ts`](src/platform/yandex/YandexPlatform.ts).
+Пример работы с рекламой, сохранениями и игровыми событиями есть в [`GameScene.ts`](src/scenes/GameScene.ts).
+
+## Как начать свою игру
+
+В свежей копии шаблона один раз выполните команду со своим именем пакета и названием игры.
+
+```sh
+npm run init -- my-game "Моя игра"
+```
+
+Команда обновит имя пакета, заголовок страницы, ключ сохранений и название в меню на всех
+языках. Она создаст README для вашей игры и сохранит инструкции в `TEMPLATE.md` и `TEMPLATE.en.md`.
+
+| Что изменить | Где искать |
+| --- | --- |
+| Игровой раунд и правила | [`src/scenes/GameScene.ts`](src/scenes/GameScene.ts) и [`src/demo/`](src/demo/) |
+| Размер игрового поля и ориентацию | [`src/data/Config.ts`](src/data/Config.ts) |
+| Цвета, кнопки и фон | [`src/gui/Theme.ts`](src/gui/Theme.ts) и [`src/styles/main.css`](src/styles/main.css) |
+| Тексты и переводы | [`src/locale/`](src/locale/), начиная с [`en.ts`](src/locale/en.ts) |
+| Данные игрока | [`src/save/SaveData.ts`](src/save/SaveData.ts) |
+| Графику и звук | [`raw-assets/`](raw-assets/) и [`public/assets/`](public/assets/) |
+
+[Как убрать демо](docs/GUIDE.md#replacing-the-demo) · [Адаптивная вёрстка](docs/GUIDE.md#screen-and-layout) · [Работа с атласами](docs/GUIDE.md#assets)
+
+## Другие площадки и проверки
+
+У каждой площадки своя сборка. Игровые сцены у них общие.
+
+| Площадка | Команда | Результат |
+| --- | --- | --- |
+| Яндекс Игры | `npm run build:yandex` | `dist/yandex/` |
+| Веб | `npm run build` | `dist/web/` |
+| CrazyGames | `npm run build:crazygames` | `dist/crazygames/` |
+| Poki | `npm run build:poki` | `dist/poki/` |
+
+- `npm run check` проверяет типы атласов, TypeScript, ESLint, форматирование и модульные тесты.
+- `npm run build:all` собирает все четыре версии. Затем `npm run check:builds` проверяет, что в каждую попал только её адаптер.
+- `npm run test:e2e` запускает готовые сборки в Chromium с тестовыми SDK. Перед первым запуском выполните `npx playwright install chromium`.
+
+[Все команды](docs/GUIDE.md#scripts) · [Устройство проекта](docs/GUIDE.md#project-structure) · [Планы и известные ограничения](docs/ROADMAP.md)
+
+## Переход с Webpack
+
+В [предыдущей версии](https://github.com/maxmonax/yagames-phaser-template/tree/5845fbb9e283066505c1a706f240053cdd7ddaea)
+проект лежал во вложенной папке. Теперь откройте **корень репозитория** и выполните `npm ci`.
+Папку `build/` заменили отдельные каталоги в `dist/`.
+
+| Старая команда | Новая команда |
+| --- | --- |
+| `npm run dev:open` | `npm run dev -- --open` |
+| `npm run build:prod` | `npm run build:yandex` |
+| `npm run archive` | `npm run zip -- yandex` |
+| `npm run build:archive` | Сначала `npm run build:yandex`, затем `npm run zip -- yandex` |
+
+Если у вас уже есть игра на старом шаблоне, переносите сцены и ресурсы в отдельной копии.
+Проверьте чтение прежних сохранений и вызовы `YaGamesApi`. Новая схема сохранений не импортирует
+старые данные автоматически. Для запросов отзывов `canReview()` и `requestReview()` потребуется
+добавить методы в адаптер.
+
+---
+
+[MIT](LICENSE) · [Шаблон Phaser 3](https://github.com/maxmonax/phaser3-ts-template) · [Шаблон Phaser 4](https://github.com/maxmonax/phaser4-ts-template)

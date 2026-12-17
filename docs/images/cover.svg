@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 288" width="1200" height="288" role="img" aria-labelledby="title">
+  <title id="title">Yandex Games Template · Phaser 3.90, TypeScript and Vite</title>
+  <defs>
+    <linearGradient id="sky" x2="1" y2=".5">
+      <stop stop-color="#181343"/>
+      <stop offset=".6" stop-color="#392993"/>
+      <stop offset="1" stop-color="#201757"/>
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="#9d77ff" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#6b4cfe" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="case" x2=".16" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset=".52" stop-color="#f8f5ff"/>
+      <stop offset="1" stop-color="#cdcaff"/>
+    </linearGradient>
+    <radialGradient id="shade" cx=".35" cy=".29" r=".77">
+      <stop stop-color="#fff" stop-opacity=".2"/>
+      <stop offset=".6" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#171044" stop-opacity=".42"/>
+    </radialGradient>
+    <g id="orb">
+      <circle r="50"/>
+      <circle r="50" fill="url(#shade)"/>
+      <ellipse cx="-15" cy="-22" rx="18" ry="10" transform="rotate(-32 -15 -22)" fill="white" opacity=".8"/>
+      <circle cx="11" cy="-31" r="3" fill="white" opacity=".72"/>
+      <path d="M-25 27Q0 50 25 27" fill="none" stroke="white" stroke-width="4" stroke-linecap="round" opacity=".32"/>
+    </g>
+    <path id="spark" d="M0-15Q1-1 13 0Q1 1 0 15Q-1 1-13 0Q-1-1 0-15"/>
+    <path id="body" d="M-72-75H72C110-75 127-50 138-8L155 58C166 107 123 126 95 95L56 52H-56L-95 95C-123 126-166 107-155 58L-138-8C-127-50-110-75-72-75Z"/>
+    <clipPath id="frame"><rect width="1200" height="288" rx="24"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1200" height="288" fill="url(#sky)"/>
+    <ellipse cx="929" cy="147" rx="353" ry="284" fill="url(#light)"/>
+    <g fill="none" stroke="#beaaff" opacity=".24" stroke-width="2">
+      <ellipse cx="920" cy="149" rx="271" ry="91" transform="rotate(-20 920 149)"/>
+      <ellipse cx="917" cy="145" rx="317" ry="151" transform="rotate(-20 917 145)" stroke-dasharray="4 11"/>
+    </g>
+    <g fill="white">
+      <use xlink:href="#spark" transform="translate(672 90) scale(.8)"/>
+      <use xlink:href="#spark" transform="translate(1090 231) scale(.8)"/>
+      <circle cx="707" cy="198" r="4"/>
+      <circle cx="1115" cy="66" r="3.5"/>
+      <circle cx="979" cy="256" r="3" opacity=".6"/>
+      <circle cx="859" cy="29" r="3" opacity=".5"/>
+    </g>
+    <g fill="#ffd24d">
+      <use xlink:href="#spark" transform="translate(1084 36)"/>
+      <use xlink:href="#spark" transform="translate(744 146) scale(1.05)"/>
+      <circle cx="1138" cy="181" r="4"/>
+      <circle cx="837" cy="236" r="4"/>
+    </g>
+    <use xlink:href="#orb" fill="#4dd6ff" transform="translate(761 59) scale(.66)"/>
+    <use xlink:href="#orb" fill="#7dffa1" transform="translate(1126 238) scale(.4)"/>
+    <g transform="translate(927 128) rotate(-13) scale(.93)">
+      <use xlink:href="#body" y="24" fill="#140b44" opacity=".42"/>
+      <use xlink:href="#body" y="14" fill="#7967d5"/>
+      <use xlink:href="#body" y="7" fill="#aba3f5"/>
+      <use xlink:href="#body" fill="url(#case)" stroke="white" stroke-width="3"/>
+      <g transform="translate(-79 -12)" stroke-linejoin="round" stroke-width="10">
+        <path d="M-9-33H9V-9H33V9H9V33H-9V9H-33V-9H-9Z" fill="#1e1650" stroke="#1e1650" transform="translate(0 6)"/>
+        <path d="M-9-33H9V-9H33V9H9V33H-9V9H-33V-9H-9Z" fill="#43378f" stroke="#43378f"/>
+      </g>
+      <g transform="translate(80 -14)">
+        <circle cy="-23" r="14" fill="#c58611"/>
+        <circle cy="-27" r="14" fill="#ffc233"/>
+        <circle cx="26" cy="4" r="14" fill="#ac3464"/>
+        <circle cx="26" r="14" fill="#ff6b8b"/>
+        <circle cy="31" r="14" fill="#208e83"/>
+        <circle cy="27" r="14" fill="#35d6a0"/>
+        <circle cx="-26" cy="4" r="14" fill="#307ac5"/>
+        <circle cx="-26" r="14" fill="#4dd6ff"/>
+      </g>
+      <rect x="-18" y="-35" width="36" height="9" rx="4.5" fill="#ada4e9"/>
+      <circle cy="8" r="18" fill="#6a59e0"/>
+      <path d="M-4 1V15L8 8Z" fill="white" stroke="white" stroke-width="3" stroke-linejoin="round"/>
+    </g>
+    <use xlink:href="#orb" fill="#ff6b8b" transform="translate(724 264) scale(.86)"/>
+    <use xlink:href="#orb" fill="#ffd24d" transform="translate(1140 111) scale(.51)"/>
+    <g font-family="Arial, Helvetica, sans-serif">
+      <path d="M70 46V66L87 56Z" fill="#ffc233" stroke="#ffc233" stroke-width="5" stroke-linejoin="round"/>
+      <text x="106" y="64" font-size="22" font-weight="700" letter-spacing="4.5" fill="#ffd24d">GAME TEMPLATE</text>
+      <text x="62" y="161" font-size="79" font-weight="900" letter-spacing="-2.5" fill="white">Yandex Games</text>
+      <g fill="#dfdaff" font-size="30" font-weight="bold">
+        <text x="68" y="231">Phaser 3.90</text>
+        <text x="289" y="231">TypeScript</text>
+        <text x="496" y="231">Vite</text>
+      </g>
+      <circle cx="263" cy="220" r="4.5" fill="#4dd6ff"/>
+      <circle cx="468" cy="220" r="4.5" fill="#4dd6ff"/>
+    </g>
+  </g>
+</svg>
